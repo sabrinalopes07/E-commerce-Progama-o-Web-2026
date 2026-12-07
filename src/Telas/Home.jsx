@@ -1,23 +1,100 @@
-import React from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ShoppingBag, Search, User, ShoppingCart } from "lucide-react";
 import imgHome from "../Imagens/home.jpg";
-import AdminPainel from "./Adm";
+import ProdutoCard from "../Telas/ModalBase/ProdutoCard";
+import {
+  listarProdutos,
+  listarCategorias,
+  normalizarProduto,
+  listarCarrinho,
+  adicionarAoCarrinho,
+} from "../services/databaseService";
 
 export default function Home({
   onOpenLogin,
-  onSwitchToRegister,
   onOpenRegister,
   onOpenAdmin,
+  onOpenCart,
 }) {
+  const [produtosRaw, setProdutosRaw] = useState([]);
+  const [categorias, setCategorias] = useState([]);
+  const [carregando, setCarregando] = useState(true);
+  const [busca, setBusca] = useState("");
+  const [filtroOrdem, setFiltroOrdem] = useState("relevancia");
+  const [carrinhoQtd, setCarrinhoQtd] = useState(0);
+
+  const atualizarContadorCarrinho = (itens) => {
+    const total = (Array.isArray(itens) ? itens : []).reduce(
+      (acc, item) => acc + Number(item.quantidade || 0),
+      0
+    );
+    setCarrinhoQtd(total);
+  };
+
+  useEffect(() => {
+    let ativo = true;
+
+    async function carregarCatalogo() {
+      try {
+        setCarregando(true);
+        const [dadosProdutos, dadosCategorias] = await Promise.all([
+          listarProdutos(),
+          listarCategorias(),
+        ]);
+        if (!ativo) return;
+        setProdutosRaw(Array.isArray(dadosProdutos) ? dadosProdutos : []);
+        setCategorias(Array.isArray(dadosCategorias) ? dadosCategorias : []);
+        atualizarContadorCarrinho(listarCarrinho());
+      } catch (erro) {
+        console.error("Erro ao carregar produtos:", erro);
+      } finally {
+        if (ativo) setCarregando(false);
+      }
+    }
+
+    carregarCatalogo();
+    return () => {
+      ativo = false;
+    };
+  }, []);
+
+  const produtosExibidos = useMemo(() => {
+    const termo = busca.trim().toLowerCase();
+
+    const lista = produtosRaw
+      .map((item) => normalizarProduto(item, categorias))
+      .filter((p) => {
+        if (p.estoque <= 0) return false;
+        if (!termo) return true;
+        return (
+          p.descricao.toLowerCase().includes(termo) ||
+          p.categoriaNome.toLowerCase().includes(termo)
+        );
+      });
+
+    if (filtroOrdem === "menor_preco") {
+      return [...lista].sort((a, b) => a.preco - b.preco);
+    }
+    if (filtroOrdem === "maior_preco") {
+      return [...lista].sort((a, b) => b.preco - a.preco);
+    }
+    return lista;
+  }, [produtosRaw, categorias, busca, filtroOrdem]);
+
+  const handleAdicionarCarrinho = (produto) => {
+    const novaLista = adicionarAoCarrinho(produto);
+    atualizarContadorCarrinho(novaLista);
+  };
+
   return (
     <div className="min-h-screen bg-[#EBF0F7] [font-family:Roboto,sans-serif]">
       {/* Barra superior promocional */}
-      <div className="bg-[#0F172A] text-white text-center text-xs py-2 px-4 [font-family:Roboto,sans-serif]">
+      <div className="bg-[#0F172A] text-white text-center text-xs py-2 px-4">
         Frete grátis para todo o Brasil em compras acima de R$ 299! Aproveite!
       </div>
 
       {/* Navbar */}
-      <header className="bg-white border-b border-gray-200 px-20 py-5">
+      <header className="bg-white border-b border-gray-200 px-6 lg:px-[80px] py-5">
         <div className="w-full flex items-center justify-between gap-4">
           {/* Logo + Busca */}
           <div className="flex items-center flex-1 min-w-0">
@@ -40,14 +117,26 @@ export default function Home({
 
               <input
                 type="text"
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
                 placeholder="Buscar produtos, marcas e categorias..."
-                className="bg-transparent text-sm text-[#94A3B8] w-full focus:outline-none"
+                className="bg-transparent text-sm text-[#0F172A] placeholder:text-[#94A3B8] w-full focus:outline-none"
               />
             </div>
           </div>
 
-          {/* Direita: Entrar, Cadastre-se, Carrinho */}
-          <div className="flex items-center gap-7 font-[24px] shrink-0">
+          {/* Direita: Botão Temp Admin, Entrar, Cadastre-se, Carrinho */}
+          <div className="flex items-center gap-7 shrink-0">
+            {onOpenAdmin && (
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                className="rounded-lg bg-amber-100 border border-amber-300 px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-200 transition cursor-pointer"
+              >
+                Painel Admin (Temp)
+              </button>
+            )}
+
             {/* Entrar */}
             <button
               type="button"
@@ -72,15 +161,23 @@ export default function Home({
             {/* Carrinho */}
             <button
               type="button"
+              onClick={onOpenCart}
               className="relative flex items-center gap-2 text-[#0F172A] hover:text-blue-600 transition cursor-pointer px-2 py-1.5 font-bold"
             >
               <ShoppingCart className="h-5 w-5" strokeWidth={2.5} />
               <span>Carrinho</span>
+              {carrinhoQtd > 0 && (
+                <span className="ml-0.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#0052FF] px-1.5 text-[11px] font-extrabold text-white">
+                  {carrinhoQtd}
+                </span>
+              )}
             </button>
           </div>
         </div>
       </header>
-      <section className="w-full grid grid-cols-1 lg:grid-cols-2 bg-white [font-family:Roboto,sans-serif]">
+
+      {/* Banner Hero */}
+      <section className="w-full grid grid-cols-1 lg:grid-cols-2 bg-white">
         {/* Lado Esquerdo: Textos promocionais */}
         <div className="flex flex-col justify-center px-6 py-12 sm:px-12 lg:pl-[80px] lg:pr-16">
           <span className="w-fit rounded-md bg-[#EFF4FF] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#0052FF] mb-4">
@@ -102,27 +199,80 @@ export default function Home({
           </p>
         </div>
 
-        {/* Lado Direito: Imagem do banner ajustada */}
+        {/* Lado Direito: Imagem do banner */}
         <div className="relative flex items-center justify-center h-[320px] lg:h-[520px] w-full overflow-hidden bg-gradient-to-br from-sky-200 via-amber-100 to-amber-200">
           {imgHome ? (
             <img
               src={imgHome}
-              alt="Produtos em destaque da Semana do Consumidor"
+              alt="Produtos em destaque da Semana Black Friday"
               className="h-full w-full object-cover object-center"
             />
           ) : null}
         </div>
       </section>
 
-      {onOpenAdmin && (
-        <button
-          type="button"
-          onClick={onOpenAdmin}
-          className="rounded-lg bg-amber-100 border border-amber-300 px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-200 transition cursor-pointer"
-        >
-          Painel Admin (Temp)
-        </button>
-      )}
+      {/* Seção Mais Procurados do Momento */}
+      <section className="w-full bg-[#DCE3EC] px-6 py-10 lg:px-[80px]">
+        <div className="w-full">
+          {/* Cabeçalho da seção */}
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+            <div>
+              <h2 className="text-2xl sm:text-[28px] font-extrabold text-[#0F172A] tracking-tight">
+                Mais Procurados do Momento
+              </h2>
+              <p className="text-sm text-slate-600 mt-1">
+                Confira as novidades selecionadas para você com estoque
+                garantido e entrega rápida.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 self-start sm:self-auto">
+              <label
+                htmlFor="filtro-produtos"
+                className="text-xs font-medium text-slate-600"
+              >
+                Filtrar por
+              </label>
+              <select
+                id="filtro-produtos"
+                value={filtroOrdem}
+                onChange={(e) => setFiltroOrdem(e.target.value)}
+                className="bg-transparent text-xs font-bold text-[#0F172A] focus:outline-none cursor-pointer pr-1"
+              >
+                <option value="relevancia">Relevância</option>
+                <option value="menor_preco">Menor preço</option>
+                <option value="maior_preco">Maior preço</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Grade de produtos */}
+          {carregando ? (
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,300px))] justify-between gap-6">
+              {[1, 2, 3, 4].map((n) => (
+                <div
+                  key={n}
+                  className="w-[300px] h-[430px] rounded-xl bg-white/70 animate-pulse border border-slate-200"
+                />
+              ))}
+            </div>
+          ) : produtosExibidos.length === 0 ? (
+            <div className="rounded-xl bg-white p-8 text-center text-sm text-slate-600">
+              Nenhum produto disponível em estoque encontrado.
+            </div>
+          ) : (
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,300px))] justify-between gap-6">
+              {produtosExibidos.map((produto) => (
+                <ProdutoCard
+                  key={produto.id}
+                  produto={produto}
+                  onAddCart={handleAdicionarCarrinho}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

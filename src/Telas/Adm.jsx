@@ -42,6 +42,10 @@ export default function AdminPainel({ onLogout }) {
   //Menu Lateral tela do Adm
   const [abaAtiva, setAbaAtiva] = useState("dashboard");
 
+  const [tipoRelatorio, setTipoRelatorio] = useState("valor_por_dia"); // "compras_cliente" | "sem_estoque" | "valor_por_dia"
+  const [dataInicial, setDataInicial] = useState("2024-06-01");
+  const [dataFinal, setDataFinal] = useState("2024-06-01");
+
   //Funcionalidades
   const [admin, setAdmin] = useState(null);
   const [produtos, setProdutos] = useState([]);
@@ -329,7 +333,7 @@ export default function AdminPainel({ onLogout }) {
       <main className="flex-1 min-w-0 pl-[34px] pr-[38px] py-6 overflow-y-auto text-left">
         {/* ABA 1: INÍCIO / DASHBOARD */}
         {abaAtiva === "dashboard" && (
-          <div className= "w-full">
+          <div className="w-full">
             <h1 className="text-[32px] font-extrabold text-[#0F172A] mb-12 mt-[52px]">
               Painel Administrativo
             </h1>
@@ -706,16 +710,185 @@ export default function AdminPainel({ onLogout }) {
         )}
 
         {/* ABAS SECUNDÁRIAS (Compras / Relatórios) */}
-        {(abaAtiva === "compras" || abaAtiva === "relatorios") && (
-          <div className="flex-1 min-w-0 pl-[34px] pr-[38px] py-6 overflow-y-auto text-left">
-            <h1 className="text-3xl font-extrabold text-[#0F172A] mb-6 capitalize">
-              {abaAtiva === "compras" ? "Compras" : "Relatórios"}
+        {abaAtiva === "relatorios" && (
+          <div className="w-full">
+            <h1 className="text-[32px] font-extrabold text-[#0F172A] mb-6">
+              Relatórios
             </h1>
-            <div className="bg-white rounded-xl p-8 text-slate-600 text-sm">
-              Resumo atual do sistema: <strong>{produtos.length}</strong>{" "}
-              produtos cadastrados, <strong>{categorias.length}</strong>{" "}
-              categorias ativas e <strong>{usuarios.length}</strong> usuários
-              registrados.
+
+            {/* Seletor de tipos de relatório */}
+            <div className="flex flex-wrap items-center gap-4 mb-6">
+              <button
+                type="button"
+                onClick={() => setTipoRelatorio("compras_cliente")}
+                className={`rounded-xl px-6 py-4 text-sm font-medium transition cursor-pointer ${
+                  tipoRelatorio === "compras_cliente"
+                    ? "bg-[#0052FF] text-white font-semibold"
+                    : "bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                Compras por cliente
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setTipoRelatorio("sem_estoque")}
+                className={`rounded-xl px-6 py-4 text-sm font-medium transition cursor-pointer ${
+                  tipoRelatorio === "sem_estoque"
+                    ? "bg-[#0052FF] text-white font-semibold"
+                    : "bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                Produtos sem estoque
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setTipoRelatorio("valor_por_dia")}
+                className={`rounded-xl px-6 py-4 text-sm font-medium transition cursor-pointer ${
+                  tipoRelatorio === "valor_por_dia"
+                    ? "bg-[#0052FF] text-white font-semibold"
+                    : "bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                Valor recebido por dia
+              </button>
+            </div>
+
+            {/* Cartão branco principal */}
+            <div className="w-full rounded-2xl bg-white p-7 shadow-sm">
+              {tipoRelatorio === "valor_por_dia" && (
+                <>
+                  <h2 className="text-2xl font-extrabold text-[#0F172A] mb-2">
+                    Valor recebido por dia
+                  </h2>
+                  <p className="text-sm text-slate-700 mb-6">
+                    Total de valor recebido por dia em um determinado periodo.
+                  </p>
+
+                  <div className="flex flex-wrap items-end gap-5 mb-6">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                        Data inicial
+                      </label>
+                      <input
+                        type="date"
+                        value={dataInicial}
+                        onChange={(e) => setDataInicial(e.target.value)}
+                        className="rounded-lg bg-[#E2E8F0] px-4 py-2.5 text-sm text-[#0F172A] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                        Data final
+                      </label>
+                      <input
+                        type="date"
+                        value={dataFinal}
+                        onChange={(e) => setDataFinal(e.target.value)}
+                        className="rounded-lg bg-[#E2E8F0] px-4 py-2.5 text-sm text-[#0F172A] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="w-full overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-[#E2E8F0] text-sm text-slate-700">
+                          <th className="py-3 px-4 font-medium rounded-tl-lg w-1/2">
+                            Data
+                          </th>
+                          <th className="py-3 px-4 font-medium rounded-tr-lg w-1/2">
+                            Valor total recebido
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="text-sm text-slate-700 divide-y divide-slate-300">
+                        {[1, 2, 3, 4, 5, 6, 7].map((linha) => (
+                          <tr key={linha}>
+                            <td className="py-3 px-4">01/06/2024</td>
+                            <td className="py-3 px-4">R$ 1000,00</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+
+              {tipoRelatorio === "sem_estoque" && (
+                <>
+                  <h2 className="text-2xl font-extrabold text-[#0F172A] mb-2">
+                    Produtos sem estoque
+                  </h2>
+                  <p className="text-sm text-slate-700 mb-6">
+                    Listagem de produtos com quantidade em estoque igual a zero.
+                  </p>
+
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-[#E2E8F0] text-sm text-slate-700">
+                        <th className="py-3 px-4 font-medium">ID</th>
+                        <th className="py-3 px-4 font-medium">Descrição</th>
+                        <th className="py-3 px-4 font-medium">Estoque</th>
+                      </tr>
+                    </thead>
+                    <tbody className="text-sm text-slate-700 divide-y divide-slate-300">
+                      {produtos.filter((p) => Number(p.estoque) <= 0).length ===
+                      0 ? (
+                        <tr>
+                          <td colSpan={3} className="py-4 px-4 text-slate-500">
+                            Nenhum produto sem estoque no momento.
+                          </td>
+                        </tr>
+                      ) : (
+                        produtos
+                          .filter((p) => Number(p.estoque) <= 0)
+                          .map((p) => (
+                            <tr key={p.id}>
+                              <td className="py-3 px-4">{formatarId(p.id)}</td>
+                              <td className="py-3 px-4">{p.descricao}</td>
+                              <td className="py-3 px-4">{p.estoque}</td>
+                            </tr>
+                          ))
+                      )}
+                    </tbody>
+                  </table>
+                </>
+              )}
+
+              {tipoRelatorio === "compras_cliente" && (
+                <>
+                  <h2 className="text-2xl font-extrabold text-[#0F172A] mb-2">
+                    Compras por cliente
+                  </h2>
+                  <p className="text-sm text-slate-700 mb-6">
+                    Resumo de compras registradas por cliente.
+                  </p>
+
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-[#E2E8F0] text-sm text-slate-700">
+                        <th className="py-3 px-4 font-medium">Cliente</th>
+                        <th className="py-3 px-4 font-medium">E-mail</th>
+                        <th className="py-3 px-4 font-medium">
+                          Total de compras
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="text-sm text-slate-700 divide-y divide-slate-300">
+                      {usuarios.map((u) => (
+                        <tr key={u.id}>
+                          <td className="py-3 px-4">{u.nome}</td>
+                          <td className="py-3 px-4">{u.email}</td>
+                          <td className="py-3 px-4">R$ 0,00</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </>
+              )}
             </div>
           </div>
         )}
